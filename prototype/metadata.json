@@ -1,0 +1,8 @@
+{
+  "name": "RecoverX — AI Revenue Recovery Control Tower",
+  "description": "Safety-first payment recovery control tower: deterministic policy gates, economic NOS scoring, Gemini AI advisory diagnosis, and cryptographic audit trails for failed payment recovery in the Razorpay ecosystem.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

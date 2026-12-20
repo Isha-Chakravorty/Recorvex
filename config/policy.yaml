@@ -1,0 +1,100 @@
+# ---------------------------------------------------------------------------
+# RecoverX — Policy Configuration
+# ---------------------------------------------------------------------------
+# Human-editable thresholds for the policy engine.
+# Changes here affect strategy selection, safety gates, and economic decisions.
+# ---------------------------------------------------------------------------
+
+version: "1.0.0"
+
+# ─── Fraud Safety Gates ───────────────────────────────────────────────────────
+fraud:
+  # Cases with fraud_probability >= this threshold are BLOCKED (no recovery)
+  block_threshold: 0.60
+  # Cases with fraud_probability in [review_min, block_threshold) → HUMAN_REVIEW
+  review_min_threshold: 0.40
+  # Cases with fraud_probability in [caution_min, review_min) → DELAYED_RETRY
+  caution_min_threshold: 0.20
+
+# ─── High-Value Approval Gate ────────────────────────────────────────────────
+approval:
+  # Cases with amount > this → PENDING_APPROVAL (merchant must approve)
+  high_value_threshold_paise: 500000  # Rs. 5,000
+  # Auto-approve amounts below this (no human needed)
+  auto_approve_below_paise: 100000    # Rs. 1,000
+
+# ─── Retry Limits per Failure Class ─────────────────────────────────────────
+max_retries:
+  UPI_TIMEOUT: 3
+  BANK_DECLINE: 3
+  INSUFFICIENT_FUNDS: 3
+  CARD_EXPIRED: 0
+  AUTHENTICATION_FAILED: 2
+  PAYMENT_CANCELLED: 2
+  SUBSCRIPTION_FAILED: 2
+  CHECKOUT_ABANDONED: 2
+  RECEIVABLE_OVERDUE: 3
+  GATEWAY_ERROR: 3
+  UNKNOWN: 1
+  default: 3
+
+# ─── Retry Delay Schedule (minutes) ─────────────────────────────────────────
+retry_delays_minutes:
+  - 15
+  - 60
+  - 240
+  - 720
+  - 1440
+
+# ─── Contact Limits (per case / per customer per day) ────────────────────────
+contact_limits:
+  sms_per_case: 3
+  email_per_case: 5
+  whatsapp_per_case: 2
+  max_contacts_per_customer_per_day: 3
+
+# ─── Quiet Hours (IST) ───────────────────────────────────────────────────────
+quiet_hours:
+  # No SMS or WhatsApp during these hours (IST)
+  start_hour: 21   # 9 PM
+  end_hour: 8      # 8 AM
+
+# ─── Escalation Ceiling ──────────────────────────────────────────────────────
+escalation:
+  # After this many automated attempts, escalate to human
+  max_automated_attempts: 5
+
+# ─── Economic Engine ─────────────────────────────────────────────────────────
+economics:
+  # Skip recovery if NOS (net opportunity score) <= this (paise)
+  minimum_net_opportunity_score_paise: 0
+  # Intervention costs in paise
+  intervention_costs:
+    RETRY_PAYMENT_LINK: 35
+    ALTERNATE_METHOD_LINK: 45
+    COLLECT_RECEIVABLE_LINK: 60
+    REQUEST_MANDATE_UPDATE: 15
+    SEND_REMINDER: 35
+    ESCALATE_TO_HUMAN: 250
+    NO_ACTION: 0
+  # Customer friction costs in paise
+  friction_costs:
+    RETRY_PAYMENT_LINK: 0
+    ALTERNATE_METHOD_LINK: 50
+    COLLECT_RECEIVABLE_LINK: 20
+    REQUEST_MANDATE_UPDATE: 10
+    SEND_REMINDER: 0
+    ESCALATE_TO_HUMAN: 100
+    NO_ACTION: 0
+
+# ─── Merchant Segments ───────────────────────────────────────────────────────
+merchant_segments:
+  enterprise:
+    max_retry_multiplier: 1.5
+    escalation_priority: high
+  growth:
+    max_retry_multiplier: 1.0
+    escalation_priority: medium
+  standard:
+    max_retry_multiplier: 1.0
+    escalation_priority: low

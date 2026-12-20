@@ -1,0 +1,117 @@
+# ---------------------------------------------------------------------------
+# RecoverX — RBI Compliance Rules
+# ---------------------------------------------------------------------------
+# 7 deterministic compliance rules that gate execution.
+# These cannot be overridden by the LLM or policy engine.
+# Reference: RBI e-mandate framework, NPCI guidelines.
+# ---------------------------------------------------------------------------
+
+version: "1.0.0"
+
+rules:
+
+  RBI-EMANDATE-004:
+    name: "Customer Consent Opt-Out"
+    description: >
+      If a customer has opted out of recovery communications, no
+      further automated contact is permitted under any circumstances.
+      This is an immediate hard stop.
+    blocks_actions:
+      - send_sms_reminder
+      - send_email_reminder
+      - send_whatsapp_reminder
+      - send_cart_recovery_link
+      - retry_with_backoff
+      - retry_immediate
+    rbi_reference: "RBI e-mandate: Customer right to revoke consent"
+    severity: CRITICAL
+
+  RBI-EMANDATE-001:
+    name: "Pre-Debit Notification (24h)"
+    description: >
+      For recurring mandate payments (subscriptions, e-mandates),
+      a pre-debit notification must be sent at least 24 hours before
+      any retry charge attempt. Direct retry without notification is forbidden.
+    blocks_actions:
+      - retry_immediate
+      - retry_with_backoff
+    applicable_to:
+      - SUBSCRIPTION_FAILED
+      - SUBSCRIPTION_PENDING
+      - SUBSCRIPTION_HALTED
+    condition: "pre_debit_notification_not_sent"
+    rbi_reference: "RBI e-mandate: Pre-debit notification requirement"
+    severity: HIGH
+
+  RBI-EMANDATE-003:
+    name: "AFA Threshold (Rs.15,000)"
+    description: >
+      For recurring mandate transactions above Rs.15,000, Additional Factor
+      Authentication (AFA) is mandatory. Automated retry without AFA is
+      non-compliant.
+    blocks_actions:
+      - retry_immediate
+      - retry_with_backoff
+    applicable_to:
+      - SUBSCRIPTION_FAILED
+    condition: "amount_exceeds_afa_threshold"
+    afa_threshold_paise: 1500000  # Rs. 15,000
+    rbi_reference: "RBI e-mandate: AFA requirement for high-value recurring"
+    severity: HIGH
+
+  RECOVERY-001:
+    name: "Maximum Contact Attempts"
+    description: >
+      A customer must not be contacted more than the allowed number
+      of times per case via any single channel.
+    limits:
+      sms: 3
+      email: 5
+      whatsapp: 2
+    blocks_actions:
+      - send_sms_reminder
+      - send_email_reminder
+      - send_whatsapp_reminder
+      - send_cart_recovery_link
+    severity: MEDIUM
+
+  RECOVERY-002:
+    name: "Retry Cooldown"
+    description: >
+      A minimum cooldown period must elapse between retry attempts
+      to prevent retry-storming and protect customer experience.
+    min_cooldown_minutes: 15
+    blocks_actions:
+      - retry_immediate
+      - retry_with_backoff
+    severity: MEDIUM
+
+  RECOVERY-003:
+    name: "Quiet Hours (IST)"
+    description: >
+      SMS and WhatsApp communications must not be sent during quiet
+      hours (9 PM to 8 AM IST) to comply with TRAI DND regulations
+      and protect customer experience. Email has no quiet hours restriction.
+    quiet_hours_start: 21   # 9 PM IST
+    quiet_hours_end: 8      # 8 AM IST
+    timezone: "Asia/Kolkata"
+    blocks_actions:
+      - send_sms_reminder
+      - send_whatsapp_reminder
+    severity: MEDIUM
+
+  RECOVERY-004:
+    name: "Escalation Ceiling"
+    description: >
+      After the maximum number of automated recovery attempts, the case
+      must be escalated to human review. No further automated actions
+      are permitted beyond this ceiling.
+    max_automated_attempts: 5
+    blocks_actions:
+      - retry_immediate
+      - retry_with_backoff
+      - send_sms_reminder
+      - send_email_reminder
+      - send_whatsapp_reminder
+    required_action: "escalate_to_human"
+    severity: MEDIUM

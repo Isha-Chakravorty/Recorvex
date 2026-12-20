@@ -1,0 +1,30 @@
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Python
+.venv/
+venv/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+*.py[cod]
+
+# Databases
+recovery_agent.db
+test_recovery_agent.db
+*.sqlite3
+
+# Node / Frontend builds
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+*.log
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

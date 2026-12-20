@@ -1,0 +1,266 @@
+# ---------------------------------------------------------------------------
+# RecoverX — Razorpay Decline Code Taxonomy
+# ---------------------------------------------------------------------------
+# Maps each Razorpay error.reason → classification, recoverability, default action.
+# The Rules Engine uses this as its lookup table.
+# LLM is only invoked for codes NOT present here (AMBIGUOUS path).
+#
+# Reference: https://razorpay.com/docs/payments/payments/error-codes/
+# ---------------------------------------------------------------------------
+
+decline_codes:
+
+  # ─── Customer-source declines ──────────────────────────────────────────
+  insufficient_funds:
+    source: customer
+    category: soft_decline
+    is_recoverable: true
+    recovery_probability: 0.40
+    default_action: retry_with_backoff
+    retry_delay_hours: 24
+    max_retries: 3
+    description: "Customer account does not have enough balance"
+    customer_message: "Your payment could not be processed due to insufficient funds. Please ensure adequate balance and try again."
+
+  card_expired:
+    source: customer
+    category: hard_decline
+    is_recoverable: false
+    recovery_probability: 0.10
+    default_action: request_card_update
+    max_retries: 0
+    description: "Card has passed its expiry date"
+    customer_message: "Your card has expired. Please update your card details to continue."
+    requires_customer_action: true
+
+  invalid_otp:
+    source: customer
+    category: soft_decline
+    is_recoverable: true
+    recovery_probability: 0.60
+    default_action: send_sms_reminder
+    retry_delay_hours: 1
+    max_retries: 2
+    description: "Customer entered incorrect OTP during authentication"
+    customer_message: "Authentication failed. Please try again with the correct OTP."
+
+  authentication_failed:
+    source: customer
+    category: soft_decline
+    is_recoverable: true
+    recovery_probability: 0.50
+    default_action: send_sms_reminder
+    retry_delay_hours: 2
+    max_retries: 2
+    description: "3D Secure or OTP authentication failed or was cancelled"
+
+  payment_cancelled_by_customer:
+    source: customer
+    category: soft_decline
+    is_recoverable: true
+    recovery_probability: 0.30
+    default_action: send_email_reminder
+    retry_delay_hours: 4
+    max_retries: 2
+    description: "Customer actively cancelled the payment flow"
+    customer_message: "Your payment was cancelled. If this was unintentional, you can retry."
+
+  bank_account_invalid:
+    source: customer
+    category: hard_decline
+    is_recoverable: false
+    recovery_probability: 0.05
+    default_action: escalate_to_human
+    max_retries: 0
+    description: "Provided bank account details are incorrect or closed"
+
+  card_blocked:
+    source: customer
+    category: hard_decline
+    is_recoverable: false
+    recovery_probability: 0.05
+    default_action: request_card_update
+    max_retries: 0
+    description: "Card has been blocked by the issuing bank"
+
+  # ─── Gateway-source declines ───────────────────────────────────────────
+  issuer_unavailable:
+    source: gateway
+    category: technical
+    is_recoverable: true
+    recovery_probability: 0.85
+    default_action: retry_with_backoff
+    retry_delay_hours: 2
+    max_retries: 3
+    description: "Issuing bank is temporarily unavailable"
+    auto_retryable: true
+
+  gateway_timeout:
+    source: gateway
+    category: technical
+    is_recoverable: true
+    recovery_probability: 0.80
+    default_action: retry_immediate
+    retry_delay_hours: 0.25
+    max_retries: 3
+    description: "Payment gateway timed out during processing"
+    auto_retryable: true
+
+  network_error:
+    source: gateway
+    category: technical
+    is_recoverable: true
+    recovery_probability: 0.75
+    default_action: retry_with_backoff
+    retry_delay_hours: 1
+    max_retries: 3
+    description: "Network connectivity issue between gateway and bank"
+    auto_retryable: true
+
+  bank_processing_error:
+    source: gateway
+    category: technical
+    is_recoverable: true
+    recovery_probability: 0.70
+    default_action: retry_with_backoff
+    retry_delay_hours: 4
+    max_retries: 2
+    description: "Bank-side processing error"
+    auto_retryable: true
+
+  payment_timeout:
+    source: gateway
+    category: technical
+    is_recoverable: true
+    recovery_probability: 0.80
+    default_action: retry_immediate
+    retry_delay_hours: 0.25
+    max_retries: 3
+    description: "Payment timed out at the gateway provider"
+    auto_retryable: true
+
+  # ─── Business-source declines ──────────────────────────────────────────
+  invalid_amount:
+    source: business
+    category: hard_decline
+    is_recoverable: false
+    recovery_probability: 0.0
+    default_action: write_off
+    max_retries: 0
+    description: "Payment amount is below minimum or above maximum threshold"
+    requires_merchant_fix: true
+
+  amount_less_than_minimum_amount:
+    source: business
+    category: hard_decline
+    is_recoverable: false
+    recovery_probability: 0.0
+    default_action: write_off
+    max_retries: 0
+    description: "Amount is less than the minimum allowed (Rs. 1.00)"
+    requires_merchant_fix: true
+
+  payment_method_not_enabled:
+    source: business
+    category: hard_decline
+    is_recoverable: false
+    recovery_probability: 0.0
+    default_action: write_off
+    max_retries: 0
+    description: "This payment method is not enabled for the merchant"
+    requires_merchant_fix: true
+
+  # ─── Razorpay-source declines ──────────────────────────────────────────
+  razorpay_internal_error:
+    source: razorpay
+    category: technical
+    is_recoverable: true
+    recovery_probability: 0.90
+    default_action: retry_immediate
+    retry_delay_hours: 0.25
+    max_retries: 3
+    description: "Razorpay internal error — typically transient"
+    auto_retryable: true
+
+  # ─── Mandate / Subscription-specific ──────────────────────────────────
+  mandate_expired:
+    source: customer
+    category: compliance
+    is_recoverable: false
+    recovery_probability: 0.15
+    default_action: request_mandate_reauth
+    max_retries: 0
+    description: "E-mandate has expired — customer must re-authenticate"
+    requires_customer_action: true
+    rbi_reference: "RBI e-mandate principles — mandate expiry"
+
+  mandate_cancelled:
+    source: customer
+    category: hard_decline
+    is_recoverable: false
+    recovery_probability: 0.0
+    default_action: write_off
+    max_retries: 0
+    description: "Customer has cancelled the mandate via CASR"
+    rbi_reference: "NPCI CASR (Cancel, Amend, Suspend, Revoke) guidelines"
+
+  mandate_amount_exceeded:
+    source: customer
+    category: compliance
+    is_recoverable: true
+    recovery_probability: 0.50
+    default_action: request_mandate_reauth
+    max_retries: 0
+    description: "Transaction amount exceeds the mandate limit"
+    rbi_reference: "RBI e-mandate: AFA required for amounts > Rs.15,000"
+
+  mandate_not_found:
+    source: gateway
+    category: hard_decline
+    is_recoverable: false
+    recovery_probability: 0.05
+    default_action: escalate_to_human
+    max_retries: 0
+    description: "Mandate reference not found in the system"
+
+  afa_required:
+    source: gateway
+    category: compliance
+    is_recoverable: true
+    recovery_probability: 0.40
+    default_action: request_mandate_reauth
+    max_retries: 0
+    description: "Additional Factor Authentication required (amount > Rs.15,000)"
+    rbi_reference: "RBI e-mandate principles — AFA threshold"
+
+  # ─── Synthetic / Abandonment ───────────────────────────────────────────
+  abandoned_at_checkout:
+    source: customer
+    category: soft_decline
+    is_recoverable: true
+    recovery_probability: 0.25
+    default_action: send_cart_recovery_link
+    max_retries: 2
+    description: "Customer abandoned the checkout flow before payment attempt"
+    customer_message: "You left something behind! Complete your purchase now."
+
+  gateway_technical_error:
+    source: gateway
+    category: technical
+    is_recoverable: true
+    recovery_probability: 0.75
+    default_action: retry_with_backoff
+    retry_delay_hours: 2
+    max_retries: 3
+    description: "Generic gateway technical error"
+    auto_retryable: true
+
+  # ─── Unknown / Fallback ────────────────────────────────────────────────
+  unknown_error:
+    source: gateway
+    category: ambiguous
+    is_recoverable: true
+    recovery_probability: 0.50
+    default_action: do_nothing
+    max_retries: 0
+    description: "Unknown error code from gateway. Requires LLM analysis."
